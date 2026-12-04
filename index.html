@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>סורק כף היד: מצלמה</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170f1b);--paper:light-dark(#f7f2f8,#221726);--ink:light-dark(#1d1420,#f3ecf5);
+--soft:light-dark(#62566a,#b9aac0);--line:light-dark(#e3d8e8,#3a2b40);--plum:light-dark(#5b2a6b,#c99ad8);--henna:#d9502f;--ok:#2fa860}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Assistant,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:28px;margin:4px 0 4px}
+.hint{color:var(--soft);font-size:15px;margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.btn{font:700 17px Assistant,Arial;min-height:48px;padding:0 22px;border:0;border-radius:99px;background:var(--plum);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.ghost{background:transparent;color:var(--plum);border:2px solid var(--plum)}
+.btn:disabled{opacity:.45}
+.seg{display:inline-flex;border:2px solid var(--plum);border-radius:99px;overflow:hidden}
+.seg button{font:600 16px Assistant,Arial;min-height:44px;padding:0 18px;border:0;background:transparent;color:var(--plum);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--plum);color:var(--bg)}
+.stage{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:3/4;max-height:72vh;margin:0 auto}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.guide{position:absolute;inset:0;pointer-events:none}
+.chips{position:absolute;inset:auto 8px 8px 8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{font:700 13px Assistant,Arial;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;border:1.5px solid var(--henna)}
+.chip.ok{border-color:var(--ok)}
+.big{position:absolute;top:10px;inset-inline:8px;text-align:center;font:700 18px Assistant,Arial;color:#fff;text-shadow:0 1px 4px #000}
+.shot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.shot img{width:100%;border-radius:12px;border:1px solid var(--line)}
+.ck{list-style:none;padding:0;margin:8px 0;font-size:15px}.ck li{margin:3px 0}.ck .ok{color:var(--plum)}.ck .no{color:var(--henna);font-weight:700}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.status{font-weight:600;color:var(--plum);min-height:1.5em}.status.err{color:var(--henna)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>סורק כף היד: מצלמה</h1>
+<p class="hint">המצלמה בודקת בזמן אמת שכל כף היד בתוך המסגרת, שזה פנים היד, שהאור טוב, שאין סנוור ושהתמונה חדה, ומצלמת לבד כשהכול תקין. הכול קורה בטלפון: שום תמונה לא נשלחת לשום מקום. אחרי הצילום שומרים את התמונה ומעלים אותה ב"קובץ" בתוכנה "כף היד במסורת".</p>
+<div class="row">
+ <span>איזו יד מצלמים?</span>
+ <div class="seg" role="group" aria-label="איזו יד"><button type="button" data-hand="right" aria-pressed="true">ימין</button><button type="button" data-hand="left" aria-pressed="false">שמאל</button></div>
+</div>
+<div class="row">
+ <button class="btn" id="start" type="button">פתיחת המצלמה</button>
+ <button class="btn ghost hide" id="snap" type="button">צילום עכשיו</button>
+ <button class="btn ghost hide" id="torch" type="button">פנס</button>
+ <label class="btn ghost">מתמונה קיימת<input type="file" accept="image/*" id="file" class="hide"></label>
+</div>
+<div class="status" id="st" role="status"></div>
+<div class="stage hide" id="stage">
+ <video id="vid" playsinline muted></video>
+ <canvas id="ov"></canvas>
+ <svg class="guide" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+  <g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.5" stroke-dasharray="7 6">
+   <rect x="92" y="40" width="26" height="110" rx="13"/><rect x="122" y="22" width="28" height="124" rx="14"/>
+   <rect x="154" y="34" width="26" height="114" rx="13"/><rect x="184" y="62" width="23" height="96" rx="11"/>
+   <path d="M84 150 Q150 136 214 156 Q224 240 206 290 Q186 342 146 344 Q100 342 88 296 Q70 240 84 150Z"/>
+   <path d="M88 232 Q60 214 48 176" stroke-width="20" stroke-opacity=".35" stroke-dasharray="none"/>
+  </g>
+ </svg>
+ <div class="big" id="big"></div>
+ <div class="chips" id="chips"></div>
+</div>
+<div class="card hide" id="res">
+ <h2 style="margin:0;font-size:22px" id="resT"></h2>
+ <ul class="ck" id="resL"></ul>
+ <div class="shot"><figure style="margin:0"><img id="imgP" alt="הצילום"></figure><figure style="margin:0"><img id="imgS" alt="הסריקה"></figure></div>
+ <div class="row">
+  <a class="btn" id="save" download>שמירה בטלפון</a>
+  <button class="btn ghost hide" id="share" type="button">שיתוף / שמירה לגלריה</button>
+  <button class="btn ghost" id="again" type="button">צילום נוסף</button>
+ </div>
+ <p class="hint">את התמונה השמורה מעלים בתוכנה "כף היד במסורת", ב"קובץ" של אותה יד.</p>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script>
+{
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const HN={right:"יד ימין",left:"יד שמאל"};
+let hand="right",stream=null,track=null,busy=false,good=0,lastLm=null,timer=null,shotURL=null,shotBlob=null;
+const setSt=(t,e)=>{$("st").textContent=t;$("st").className="status"+(e?" err":"")};
+document.querySelectorAll("[data-hand]").forEach(b=>b.addEventListener("click",()=>{hand=b.dataset.hand;document.querySelectorAll("[data-hand]").forEach(x=>x.setAttribute("aria-pressed",x===b))}));
+
+// ---- the same quality measures as the app (on the device) ----
+const measure=c=>{
+ const s=Math.min(1,400/Math.max(c.width,c.height)),w=Math.max(3,Math.round(c.width*s)),h=Math.max(3,Math.round(c.height*s));
+ const t=document.createElement("canvas");t.width=w;t.height=h;const x=t.getContext("2d",{willReadFrequently:true});x.drawImage(c,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,Y=new Float32Array(w*h);let sum=0,gl=0;
+ for(let i=0;i<w*h;i++){Y[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];sum+=Y[i];if(d[i*4]>250&&d[i*4+1]>250&&d[i*4+2]>250)gl++}
+ const mean=sum/(w*h);let v=0;for(let i=0;i<w*h;i++)v+=(Y[i]-mean)**2;const std=Math.sqrt(v/(w*h));
+ let ls=0,lq=0,n=0;for(let y=1;y<h-1;y++)for(let xx=1;xx<w-1;xx++){const i=y*w+xx,L=4*Y[i]-Y[i-1]-Y[i+1]-Y[i-w]-Y[i+w];ls+=L;lq+=L*L;n++}
+ return{mean,std,sharp:lq/n-(ls/n)**2,glare:gl/(w*h)};
+};
+const TIPS={dark:"הדליקו אור או עמדו ליד חלון",bright:"התרחקו ממקור האור",flat:"אור רך מהצד מבליט את הקווים",blur:"החזיקו יציב עד שהמצלמה מתמקדת",glare:"הטו מעט את היד או כבו את הפלאש"};
+const quality=m=>{const p=[];if(m.mean<80)p.push(["dark","חשוך מדי"]);else if(m.mean>205)p.push(["bright","בהיר מדי"]);if(m.std<38)p.push(["flat","ניגודיות נמוכה"]);if(m.sharp<45)p.push(["blur","מטושטש"]);if(m.glare>.03)p.push(["glare","סנוור"]);return p};
+// the hand region of an image, from the landmarks, with the wrist strip below
+const handBox=(lm,W,H)=>{const P=lm.map(p=>[p.x*W,p.y*H]);P.push([P[0][0]+.45*(P[0][0]-P[9][0]),P[0][1]+.45*(P[0][1]-P[9][1])]);
+ const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const pad=.06*Math.max(x1-x0,y1-y0);
+ x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W,x1+pad);y1=Math.min(H,y1+pad);return[x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0)]};
+const cropOf=(src,W,H,lm)=>{const[x,y,w,h]=handBox(lm,W,H),s=Math.min(1,800/Math.max(w,h)),c=document.createElement("canvas");c.width=Math.max(3,Math.round(w*s));c.height=Math.max(3,Math.round(h*s));
+ c.getContext("2d").drawImage(src,x,y,w,h,0,0,c.width,c.height);return c};
+const tilt=r=>{const W=r.multiHandWorldLandmarks&&r.multiHandWorldLandmarks[0];if(!W)return null;
+ const a=[W[5].x-W[0].x,W[5].y-W[0].y,W[5].z-W[0].z],b=[W[17].x-W[0].x,W[17].y-W[0].y,W[17].z-W[0].z],n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ return Math.acos(Math.min(1,Math.abs(n[2])/(Math.hypot(...n)||1)))*180/Math.PI};
+// all checks; minPx is the hand size needed in pixels of the image being judged
+const checks=(r,src,W,H,minPx)=>{
+ const lm=r&&r.multiHandLandmarks&&r.multiHandLandmarks[0],out=[];
+ if(!lm)return{lm:null,list:[["hand",false,"לא נראית כף יד","הכניסו את כף היד הפתוחה למסגרת"]]};
+ const off=p=>p.x<.01||p.x>.99||p.y<.01||p.y>.99,ext={x:lm[0].x+.25*(lm[0].x-lm[9].x),y:lm[0].y+.25*(lm[0].y-lm[9].y)};
+ const fC=[4,8,12,16,20].some(i=>off(lm[i])),pC=[0,1,2,5,9,13,17].some(i=>off(lm[i])),wC=off(ext),whole=!fC&&!pC&&!wC;
+ out.push(["whole",whole,whole?"כל היד בתמונה":"חתוך: "+[fC&&"אצבעות",pC&&"כף היד",wC&&"שורש היד"].filter(Boolean).join(", "),"הרחיקו מעט כך שכל היד ושורש היד ייכנסו"]);
+ const ax=(lm[5].x-lm[0].x)*W,ay=(lm[5].y-lm[0].y)*H,bx=(lm[17].x-lm[0].x)*W,by=(lm[17].y-lm[0].y)*H,cr=ax*by-ay*bx,palm=hand==="right"?cr<0:cr>0;
+ out.push(["palm",palm,palm?"פנים כף היד":"נראה כגב היד, או היד השנייה","הפכו את היד, או בחרו למעלה את היד הנכונה"]);
+ const xs=lm.map(p=>p.x*W),ys=lm.map(p=>p.y*H),px=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)),big=px>=minPx;
+ out.push(["size",big,big?"גודל טוב":"היד קטנה מדי","קרבו את הטלפון"]);
+ const t=tilt(r);if(t!=null)out.push(["tilt",t<=25,t<=25?"שטוחה מול המצלמה":`מוטה ${Math.round(t)}°`,"החזיקו את הטלפון מקביל לכף היד"]);
+ const q=quality(measure(cropOf(src,W,H,lm)));
+ out.push(["light",!q.length,q.length?q.map(x=>x[1]).join(" · "):"אור וחדות טובים",q.map(x=>TIPS[x[0]]).join("; ")]);
+ return{lm,list:out};
+};
+const EDG=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const skel=(x,lm,W,H,ok)=>{x.lineWidth=Math.max(2,W/160);x.lineCap="round";x.strokeStyle=ok?"#2fa860":"#d9502f";x.beginPath();
+ EDG.forEach(([a,b])=>{x.moveTo(lm[a].x*W,lm[a].y*H);x.lineTo(lm[b].x*W,lm[b].y*H)});x.stroke();x.fillStyle="#fff";
+ lm.forEach(p=>{x.beginPath();x.arc(p.x*W,p.y*H,x.lineWidth*1.3,0,7);x.fill()})};
+
+// ---- hand model (MediaPipe Hands, runs on the device) ----
+const MPV="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/";
+let hands=null,pend=null;
+const model=async()=>{if(hands)return hands;if(!window.Hands)throw new Error("mediapipe");
+ const h=new Hands({locateFile:f=>MPV+f});h.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.5,minTrackingConfidence:.5});
+ h.onResults(r=>{if(pend){const p=pend;pend=null;p(r)}});await h.initialize();hands=h;return h};
+const detect=async img=>{const h=await model();return new Promise((res,rej)=>{pend=res;const t=setTimeout(()=>{pend=null;rej(new Error("timeout"))},20000);
+ h.send({image:img}).then(()=>clearTimeout(t)).catch(e=>{clearTimeout(t);pend=null;rej(e)})})};
+
+// ---- live camera ----
+const vid=$("vid"),ov=$("ov"),ox=ov.getContext("2d");
+$("start").addEventListener("click",async()=>{
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setSt("הדפדפן הזה לא מאפשר גישה למצלמה מדף אינטרנט. אפשר לבחור \"מתמונה קיימת\".",1);return}
+ setSt("פותח את המצלמה…");
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}}});
+  track=stream.getVideoTracks()[0];vid.srcObject=stream;await vid.play();
+  const cap=track.getCapabilities?track.getCapabilities():{};
+  if(cap.focusMode&&cap.focusMode.includes("continuous"))track.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
+  $("torch").classList.toggle("hide",!cap.torch);
+  $("stage").classList.remove("hide");$("snap").classList.remove("hide");$("start").classList.add("hide");$("res").classList.add("hide");
+  setSt("טוען את מודל זיהוי היד…");await model();setSt("");good=0;loop();
+ }catch(e){setSt(e&&e.name==="NotAllowedError"?"לא ניתנה הרשאה למצלמה. אשרו גישה למצלמה בהגדרות הדפדפן ונסו שוב.":e&&e.message==="mediapipe"?"מודל זיהוי היד לא נטען (צריך חיבור לאינטרנט).":"לא הצלחתי לפתוח את המצלמה.",1)}
+});
+let torchOn=false;$("torch").addEventListener("click",()=>{torchOn=!torchOn;track&&track.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{})});
+const stopCam=()=>{clearTimeout(timer);timer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$("stage").classList.add("hide");$("snap").classList.add("hide");$("torch").classList.add("hide");$("start").classList.remove("hide")};
+const NEED=3; // good frames in a row (~1 second) before the automatic shot
+const loop=async()=>{
+ if(!stream)return;
+ if(!busy&&vid.videoWidth){busy=true;
+  try{const W=vid.videoWidth,H=vid.videoHeight;ov.width=W;ov.height=H;
+   const r=await detect(vid),{lm,list}=checks(r,vid,W,H,Math.min(W,H)*.45);
+   // steady: the wrist and the middle-finger base barely moved since the last frame
+   let steady=true;if(lm&&lastLm)steady=Math.hypot(lm[0].x-lastLm[0].x,lm[0].y-lastLm[0].y)+Math.hypot(lm[9].x-lastLm[9].x,lm[9].y-lastLm[9].y)<.03;lastLm=lm;
+   if(lm)list.push(["steady",steady,steady?"יציב":"זז","החזיקו את היד והטלפון יציבים"]);
+   const ok=list.every(x=>x[1]);ox.clearRect(0,0,W,H);if(lm)skel(ox,lm,W,H,ok);
+   $("chips").innerHTML=list.map(([,k,t])=>`<span class="chip${k?" ok":""}">${k?"✓":"✗"} ${esc(t)}</span>`).join("");
+   good=ok?good+1:0;
+   const bad=list.find(x=>!x[1]);$("big").textContent=ok?(good>=NEED?"מצלם…":`מחזיקים… ${NEED-good+1}`):bad?bad[3]:"";
+   if(good>=NEED){good=0;busy=false;await capture();return}
+  }catch(e){}finally{busy=false}}
+ timer=setTimeout(loop,330);
+};
+$("snap").addEventListener("click",()=>capture());
+
+// full-resolution photo: the camera's still capture when the browser offers it, else the current video frame
+const capture=async()=>{
+ if(!stream)return;setSt("מצלם…");let blob=null;
+ try{if(window.ImageCapture){const ic=new ImageCapture(track);blob=await ic.takePhoto({fillLightMode:torchOn?"flash":"off"}).catch(()=>ic.takePhoto())}}catch(e){blob=null}
+ if(!blob){const c=document.createElement("canvas");c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext("2d").drawImage(vid,0,0);blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.95))}
+ stopCam();await judge(blob);
+};
+$("file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f){stopCam();judge(f)}});
+$("again").addEventListener("click",()=>{$("res").classList.add("hide");$("start").click()});
+
+// ---- the still: same scan as the app, then save ----
+const judge=async blob=>{
+ setSt("סורק את הצילום…");
+ try{
+  const bm=await createImageBitmap(blob),sf=Math.min(1,3200/Math.max(bm.width,bm.height)),full=document.createElement("canvas");
+  full.width=Math.round(bm.width*sf);full.height=Math.round(bm.height*sf);full.getContext("2d").drawImage(bm,0,0,full.width,full.height);
+  const sc=Math.min(1,1280/Math.max(full.width,full.height)),c=document.createElement("canvas");c.width=Math.round(full.width*sc);c.height=Math.round(full.height*sc);c.getContext("2d").drawImage(full,0,0,c.width,c.height);
+  if(hands)hands.reset();let r=null;try{r=await detect(c)}catch(e){}
+  if(hands)hands.reset();
+  const{lm,list}=r?checks(r,full,full.width,full.height,600):{lm:null,list:[["hand",null,"בדיקת היד לא זמינה (מודל זיהוי היד לא נטען)",""]]};
+  const pass=list.every(x=>x[1]!==false);
+  $("resT").textContent=pass?`${HN[hand]}: הצילום מתאים לניתוח הקווים`:`${HN[hand]}: כדאי לצלם שוב`;
+  $("resL").innerHTML=list.map(([,k,t,tip])=>`<li class="${k===false?"no":"ok"}">${k===false?"✗":k?"✓":"•"} ${esc(t)}${k===false&&tip?` · ${esc(tip)}`:""}</li>`).join("");
+  shotBlob=blob;if(shotURL)URL.revokeObjectURL(shotURL);shotURL=URL.createObjectURL(blob);$("imgP").src=shotURL;
+  const s=document.createElement("canvas");s.width=c.width;s.height=c.height;const sx=s.getContext("2d");sx.drawImage(c,0,0);if(lm)skel(sx,lm,s.width,s.height,pass);$("imgS").src=s.toDataURL("image/jpeg",.8);
+  const name=`palm-${hand}-${new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")}.jpg`;$("save").href=shotURL;$("save").download=name;
+  const file=new File([blob],name,{type:blob.type||"image/jpeg"});
+  $("share").classList.toggle("hide",!(navigator.canShare&&navigator.canShare({files:[file]})));$("share").onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+  $("res").classList.remove("hide");setSt("");$("res").scrollIntoView({behavior:"smooth"});
+ }catch(e){setSt("לא הצלחתי לפתוח את הצילום.",1)}
+};
+window.__palmTest={judge,checks,detect};
+}
+</script>
+</body>
+</html>
