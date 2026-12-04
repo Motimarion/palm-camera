@@ -95,7 +95,7 @@ const sendBack=()=>{if(!shotBlob||!linked())return;acked=false;setSt("שולח �
  try{window.opener.postMessage({type:"palm-photo",hand,blob:shotBlob},APP)}catch(e){}
  setTimeout(()=>{if(!acked)setSt("התוכנה לא אישרה קבלה. שמרו את הצילום והעלו אותו בתוכנה ב\"קובץ\".",1)},4000)};
 $("send").addEventListener("click",sendBack);
-if(Q.get("back")==="1")document.querySelector("main .hint").textContent="המצלמה בודקת בזמן אמת שכל כף היד במסגרת, שזה פנים היד, שהאור טוב ושהתמונה חדה, ומצלמת לבד כשהכול תקין. הצילום נשלח ישירות לתוכנה \"כף היד במסורת\" שפתחה את החלון הזה.";
+if(linked())document.querySelector("main .hint").textContent="המצלמה בודקת בזמן אמת שכל כף היד במסגרת, שזה פנים היד, שהאור טוב ושהתמונה חדה, ומצלמת לבד כשהכול תקין. הצילום נשלח ישירות לתוכנה \"כף היד במסורת\" שפתחה את החלון הזה.";
 
 // ---- the same quality measures as the app (on the device) ----
 const measure=c=>{
