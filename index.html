@@ -65,6 +65,7 @@ h1{font-size:28px;margin:4px 0 4px}
  <div class="big" id="big"></div>
  <div class="chips" id="chips"></div>
 </div>
+<p class="hint hide" id="diag" aria-live="off"></p>
 <div class="card hide" id="res">
  <h2 style="margin:0;font-size:22px" id="resT"></h2>
  <ul class="ck" id="resL"></ul>
@@ -154,7 +155,7 @@ const detect=async img=>{const h=await model();return new Promise((res,rej)=>{pe
 
 // ---- exposure for a hand held phone (Chrome on Android exposes these; elsewhere they are skipped) ----
 // metering and focus on the palm; in low light a short shutter (1/125 s) and a higher ISO instead of a slow, shaky exposure
-let cap={},manual=false,iso=0,poi=null;
+let cap={},manual=false,iso=0,poi=null,diagNote="";
 const SUP=navigator.mediaDevices&&navigator.mediaDevices.getSupportedConstraints?navigator.mediaDevices.getSupportedConstraints():{};
 const clampR=(v,r)=>r?Math.min(r.max,Math.max(r.min,v)):v;
 const FAST=80,ISO_MAX=3200; // exposureTime is in 100 µs units: 80 = 1/125 s
@@ -168,11 +169,23 @@ const tune=async(lm,m)=>{
   const slow=s.exposureTime?s.exposureTime>FAST*1.2:(m.mean<90||m.sharp<45);if(!slow)return;
   try{const base=s.iso||400;iso=clampR(base*Math.max(1,(s.exposureTime||FAST*2)/FAST),isoR);
    await track.applyConstraints({advanced:[{exposureMode:"manual"}]}); // manual mode first, then the values
-   await track.applyConstraints({advanced:[{exposureTime:clampR(FAST,cap.exposureTime),iso}]});manual=true}catch(e){}
+   await track.applyConstraints({advanced:[{exposureTime:clampR(FAST,cap.exposureTime),iso}]});manual=true;diagNote=""}catch(e){diagNote="הטלפון סירב לעבור לתריס ידני"+(e&&e.name?` (${e.name})`:"")}
   return}
  const want=Math.min(1.5,Math.max(.7,120/Math.max(1,m.mean)));if(Math.abs(want-1)<.12)return;
  const n=clampR(iso*want,isoR);if(Math.abs(n-iso)/iso<.05)return;iso=n;track.applyConstraints({advanced:[{iso}]}).catch(()=>{});
 };
+
+// diagnostic line under the camera: what this phone's browser lets the page control, and the camera's settings right now
+const showDiag=()=>{if(!track)return;const s=track.getSettings?track.getSettings():{},p=[];
+ const canM=!!(cap.exposureMode&&cap.exposureMode.includes("manual")&&cap.exposureTime&&cap.iso);
+ p.push(canM?"שליטה בחשיפה: נתמכת":"שליטה בחשיפה: לא נתמכת בדפדפן הזה");
+ if(canM)p.push(manual?"מצב: תריס ידני מהיר":"מצב: אוטומטי");
+ if(s.exposureTime)p.push(`תריס: 1/${Math.round(10000/s.exposureTime)} שנ׳`);
+ if(s.iso)p.push(`ISO ${Math.round(s.iso)}`);
+ p.push("מיקוד על כף היד: "+(SUP.pointsOfInterest?"נתמך":"לא נתמך"));
+ if(s.width)p.push(`וידאו ${s.width}×${s.height}`);
+ if(diagNote)p.push(diagNote);
+ $("diag").textContent="בדיקת מצלמה · "+p.join(" · ")};
 
 // ---- live camera ----
 const vid=$("vid"),ov=$("ov"),ox=ov.getContext("2d");
@@ -182,7 +195,7 @@ $("start").addEventListener("click",async()=>{
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}}});
   track=stream.getVideoTracks()[0];vid.srcObject=stream;await vid.play();
-  cap=track.getCapabilities?track.getCapabilities():{};manual=false;poi=null;
+  cap=track.getCapabilities?track.getCapabilities():{};manual=false;poi=null;diagNote="";$("diag").classList.remove("hide");showDiag();
   if(cap.zoom)track.applyConstraints({advanced:[{zoom:clampR(1,cap.zoom)}]}).catch(()=>{}); // main lens, no digital zoom
   if(cap.focusMode&&cap.focusMode.includes("continuous"))track.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
   $("torch").classList.toggle("hide",!cap.torch);
@@ -191,13 +204,13 @@ $("start").addEventListener("click",async()=>{
  }catch(e){setSt(e&&e.name==="NotAllowedError"?"לא ניתנה הרשאה למצלמה. אשרו גישה למצלמה בהגדרות הדפדפן ונסו שוב.":e&&e.message==="mediapipe"?"מודל זיהוי היד לא נטען (צריך חיבור לאינטרנט).":"לא הצלחתי לפתוח את המצלמה.",1)}
 });
 let torchOn=false;$("torch").addEventListener("click",()=>{torchOn=!torchOn;track&&track.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{})});
-const stopCam=()=>{clearTimeout(timer);timer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$("stage").classList.add("hide");$("snap").classList.add("hide");$("torch").classList.add("hide");$("start").classList.remove("hide")};
+const stopCam=()=>{clearTimeout(timer);timer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$("stage").classList.add("hide");$("snap").classList.add("hide");$("torch").classList.add("hide");$("diag").classList.add("hide");$("start").classList.remove("hide")};
 const NEED=3; // good frames in a row (~1 second) before the automatic shot
 const loop=async()=>{
  if(!stream)return;
  if(!busy&&vid.videoWidth){busy=true;
   try{const W=vid.videoWidth,H=vid.videoHeight;ov.width=W;ov.height=H;
-   const r=await detect(vid),{lm,list,m}=checks(r,vid,W,H,Math.min(W,H)*.45,true);if(lm&&m)tune(lm,m);
+   const r=await detect(vid),{lm,list,m}=checks(r,vid,W,H,Math.min(W,H)*.45,true);if(lm&&m)tune(lm,m);showDiag();
    // steady: the wrist and the middle-finger base barely moved since the last frame
    let steady=true;if(lm&&lastLm)steady=Math.hypot(lm[0].x-lastLm[0].x,lm[0].y-lastLm[0].y)+Math.hypot(lm[9].x-lastLm[9].x,lm[9].y-lastLm[9].y)<.03;lastLm=lm;
    if(lm)list.push(["steady",steady,steady?"יציב":"זז","החזיקו את היד והטלפון יציבים"]);
