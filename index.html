@@ -68,6 +68,7 @@ h1{font-size:28px;margin:4px 0 4px}
  <ul class="ck" id="resL"></ul>
  <div class="shot"><figure style="margin:0"><img id="imgP" alt="הצילום"></figure><figure style="margin:0"><img id="imgS" alt="הסריקה"></figure></div>
  <div class="row">
+  <button class="btn hide" id="send" type="button">שליחה לתוכנה</button>
   <a class="btn" id="save" download>שמירה בטלפון</a>
   <button class="btn ghost hide" id="share" type="button">שיתוף / שמירה לגלריה</button>
   <button class="btn ghost" id="again" type="button">צילום נוסף</button>
@@ -82,7 +83,19 @@ const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>(
 const HN={right:"יד ימין",left:"יד שמאל"};
 let hand="right",stream=null,track=null,busy=false,good=0,lastLm=null,timer=null,shotURL=null,shotBlob=null;
 const setSt=(t,e)=>{$("st").textContent=t;$("st").className="status"+(e?" err":"")};
-document.querySelectorAll("[data-hand]").forEach(b=>b.addEventListener("click",()=>{hand=b.dataset.hand;document.querySelectorAll("[data-hand]").forEach(x=>x.setAttribute("aria-pressed",x===b))}));
+const pickHand=v=>{hand=v;document.querySelectorAll("[data-hand]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.hand===v))};
+document.querySelectorAll("[data-hand]").forEach(b=>b.addEventListener("click",()=>pickHand(b.dataset.hand)));
+// opened from the app ("סריקה חיה"): the photo goes back to the app's page, and only to it
+const Q=new URLSearchParams(location.search),APP="https://7f447c09-de93-4153-9c96-7072e0f60c20.frame.claudeusercontent.com";
+if(Q.get("hand")==="left"||Q.get("hand")==="right")pickHand(Q.get("hand"));
+const linked=()=>Q.get("back")==="1"&&window.opener&&!window.opener.closed;
+let acked=false;
+window.addEventListener("message",e=>{if(e.origin===APP&&e.data&&e.data.type==="palm-photo-ok"){acked=true;setSt("הצילום נשלח לתוכנה. החלון ייסגר…");setTimeout(()=>window.close(),1200)}});
+const sendBack=()=>{if(!shotBlob||!linked())return;acked=false;setSt("שולח לתוכנה…");
+ try{window.opener.postMessage({type:"palm-photo",hand,blob:shotBlob},APP)}catch(e){}
+ setTimeout(()=>{if(!acked)setSt("התוכנה לא אישרה קבלה. שמרו את הצילום והעלו אותו בתוכנה ב\"קובץ\".",1)},4000)};
+$("send").addEventListener("click",sendBack);
+if(Q.get("back")==="1")document.querySelector("main .hint").textContent="המצלמה בודקת בזמן אמת שכל כף היד במסגרת, שזה פנים היד, שהאור טוב ושהתמונה חדה, ומצלמת לבד כשהכול תקין. הצילום נשלח ישירות לתוכנה \"כף היד במסורת\" שפתחה את החלון הזה.";
 
 // ---- the same quality measures as the app (on the device) ----
 const measure=c=>{
@@ -199,7 +212,9 @@ const judge=async blob=>{
   const name=`palm-${hand}-${new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")}.jpg`;$("save").href=shotURL;$("save").download=name;
   const file=new File([blob],name,{type:blob.type||"image/jpeg"});
   $("share").classList.toggle("hide",!(navigator.canShare&&navigator.canShare({files:[file]})));$("share").onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+  $("send").classList.toggle("hide",!linked());$("send").textContent=pass?"שליחה לתוכנה":"שליחה לתוכנה בכל זאת";
   $("res").classList.remove("hide");setSt("");$("res").scrollIntoView({behavior:"smooth"});
+  if(pass&&linked())sendBack();
  }catch(e){setSt("לא הצלחתי לפתוח את הצילום.",1)}
 };
 window.__palmTest={judge,checks,detect};
